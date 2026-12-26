@@ -1,0 +1,46 @@
+# Espaces O+ : base de données locale
+# Lancement : docker compose up -d   (depuis ce dossier, après avoir copié .env.example en .env)
+# Au tout premier démarrage, MySQL exécute les scripts de db/migration dans l'ordre (V1, puis V2).
+# Pour repartir de zéro : docker compose down -v   (supprime aussi les données)
+
+services:
+  db:
+    image: mysql:8.4
+    container_name: espaces-o-plus-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "127.0.0.1:3306:3306"   # accessible seulement depuis ton ordinateur
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./db/migration:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  adminer:
+    image: adminer:5
+    container_name: espaces-o-plus-adminer
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"   # interface web : http://localhost:8081
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
